@@ -33,3 +33,6 @@ npm-debug.log*
 # Terraform/infra state (if added later)
 *.tfstate
 *.tfstate.*
+
+# DB backups - large, local-only (see backups/REDEPLOY.md for what's in here)
+backups/*.sql
