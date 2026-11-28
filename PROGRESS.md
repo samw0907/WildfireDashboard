@@ -178,10 +178,17 @@ behind anything marked as a real choice, not just what got built.
       headline totals; hidden from Dashboard/Map by default via a shared
       remembered "Show historical fires" toggle, except SAR-assessed fires,
       which always stay listed (greyed on the map).
-- [ ] **Peak priority score** (raised 2026-11-28): a separate column for
-      how serious a fire was at its worst, so historical SAR-assessed fires
-      can show they were high priority even though today's score is "—".
-      Needs a stored per-fire peak, since scores are computed on the fly.
+- [x] **Peak priority score** (2026-11-28): `fires.peak_priority_*`
+      columns (migration `c7a1e9d4f2b3`), raised after every exposure
+      cycle from the same live scores the API serves
+      (`backend/app/peak_priority.py`), shown as a "Peak" table column and
+      a Fire Detail badge. The pre-revival cohort's peaks are reconstructed
+      once from their last known state (no RFW bonus - no alert history)
+      and flagged `peak_priority_reconstructed` (dashed badge outline +
+      "(reconstructed)" label). Accepted as an approximation for now -
+      revisit if it ever needs to be more rigorous. Migrations now run via
+      Railway's Pre-deploy Command (`alembic upgrade head`), since Postgres
+      public access is off.
 - [ ] Smoke / air quality overlay (NOAA HMS smoke or EPA AirNow) - extends
       exposure-first framing beyond the fire's physical footprint
 - [x] Satellite imagery basemap toggle - built via Esri World Imagery

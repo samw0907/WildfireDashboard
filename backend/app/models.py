@@ -24,6 +24,14 @@ class Fire(Base):
     fire_cause: Mapped[str | None] = mapped_column(String)
     complexity_level: Mapped[str | None] = mapped_column(String)
     state: Mapped[str | None] = mapped_column(String)  # e.g. "NE" - point of origin state
+    # Highest priority score this fire has reached while live (see
+    # peak_priority.py) - lets a historical fire still show how serious it
+    # was. Relative to the fire list *at that time*, like the score itself.
+    peak_priority_score: Mapped[float | None] = mapped_column(Numeric)
+    peak_priority_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # True for fires whose peak was reconstructed after the fact from their
+    # last known state (the pre-Nov-2026 cohort), not recorded live.
+    peak_priority_reconstructed: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     ingested_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

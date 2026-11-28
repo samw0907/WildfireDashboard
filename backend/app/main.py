@@ -9,6 +9,7 @@ from .config import get_settings
 from .exposure import run_exposure_cycle
 from .ingestion import run_ingestion_cycle
 from .nws import refresh_alerts_cache
+from .peak_priority import update_peak_priority_scores
 from .routers.acquisition import router as acquisition_router
 from .routers.alerts import router as alerts_router
 from .routers.fires import router as fires_router
@@ -44,6 +45,12 @@ async def _exposure_loop() -> None:
             await asyncio.to_thread(run_exposure_cycle)
         except Exception:
             logger.exception("Unexpected error in exposure loop")
+        # Separate try: a failed exposure cycle shouldn't skip peak tracking
+        # (scores also move with ingestion/containment, not just exposure).
+        try:
+            await asyncio.to_thread(update_peak_priority_scores)
+        except Exception:
+            logger.exception("Unexpected error updating peak priority scores")
         await asyncio.sleep(interval_seconds)
 
 

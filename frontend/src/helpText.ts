@@ -4,6 +4,15 @@
 export const PRIORITY_SCORE_HELP =
   "A weighted score combining building exposure, fire scale, containment, and fire-weather warnings - relative to today's fires, not an absolute rating. See Reference for the formula."
 
+export const PEAK_PRIORITY_HELP =
+  "The highest priority score this fire reached while live - so a historical fire can still show how serious it was. Relative to the fires tracked at the time. For fires from before Nov 2026 it's reconstructed from their last known state, not recorded live."
+
+export function peakPriorityTitle(score: number | null, at: string | null, reconstructed: boolean): string | undefined {
+  if (score == null) return undefined
+  const when = at ? new Date(at).toLocaleDateString() : 'unknown date'
+  return reconstructed ? `Reconstructed from last known state (${when})` : `Reached on ${when}`
+}
+
 export const POPULATION_HELP =
   'Census population within 2.4km of the fire perimeter, weighted by mapped buildings - shown for reference only, not used in the priority score, since building counts are considered the more reliable signal. See Reference for methodology.'
 

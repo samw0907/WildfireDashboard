@@ -33,6 +33,10 @@ class FireOut(BaseModel):
     # No NIFC update in FIRE_STALE_AFTER_DAYS (see staleness.py) - kept
     # as historical/demo data, exposure frozen at last compute.
     is_stale: bool
+    # Highest priority score reached while live - see peak_priority.py.
+    peak_priority_score: float | None
+    peak_priority_at: datetime | None
+    peak_priority_reconstructed: bool
     exposure: list[ExposureStatOut]
 
 

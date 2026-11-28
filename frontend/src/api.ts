@@ -31,6 +31,12 @@ export interface Fire {
   // "Historical" in the UI: no longer in NIFC's current feed - kept as
   // demo data, exposure frozen at its last compute (backend staleness.py).
   is_stale: boolean
+  // Highest priority score reached while live (backend peak_priority.py).
+  // Reconstructed = estimated afterwards from the fire's last known state
+  // (fires tracked before the Nov 2026 revival), not recorded live.
+  peak_priority_score: number | null
+  peak_priority_at: string | null
+  peak_priority_reconstructed: boolean
   exposure: ExposureStat[]
 }
 

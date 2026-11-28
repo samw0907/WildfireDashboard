@@ -8,7 +8,14 @@ import { PageLoading } from '../components/PageLoading'
 import { InfoHint } from '../components/InfoHint'
 import { RfwBadge } from '../components/RfwBadge'
 import { HistoricalBadge } from '../components/HistoricalBadge'
-import { COMPLEXITY_HELP, SOURCE_HELP, EXPOSURE_BANDS_HELP, FORECAST_HELP } from '../helpText'
+import {
+  COMPLEXITY_HELP,
+  SOURCE_HELP,
+  EXPOSURE_BANDS_HELP,
+  FORECAST_HELP,
+  PEAK_PRIORITY_HELP,
+  peakPriorityTitle,
+} from '../helpText'
 import {
   BuildingIcon,
   PeopleIcon,
@@ -115,6 +122,17 @@ export function FireDetail() {
 
       <div className="incident-badges">
         {fire.is_stale && <HistoricalBadge />}
+        {fire.priority_score != null && <span className="badge">Priority {fire.priority_score}</span>}
+        {fire.peak_priority_score != null && (
+          <span
+            className="badge"
+            title={peakPriorityTitle(fire.peak_priority_score, fire.peak_priority_at, fire.peak_priority_reconstructed)}
+          >
+            Peak priority {Math.round(fire.peak_priority_score * 10) / 10}
+            {fire.peak_priority_reconstructed ? ' (reconstructed)' : ''}
+            <InfoHint text={PEAK_PRIORITY_HELP} />
+          </span>
+        )}
         {fire.in_active_fire_weather_warning && <RfwBadge />}
         {fire.percent_contained != null && <span className="badge">{fire.percent_contained}% contained</span>}
         {fire.fire_cause && <span className="badge">Cause: {fire.fire_cause}</span>}

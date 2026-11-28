@@ -4,7 +4,7 @@ import { AcquisitionBadge } from './AcquisitionBadge'
 import { InfoHint } from './InfoHint'
 import { RfwBadge } from './RfwBadge'
 import { HistoricalBadge } from './HistoricalBadge'
-import { PRIORITY_SCORE_HELP, POPULATION_HELP, BUILDINGS_HELP } from '../helpText'
+import { PRIORITY_SCORE_HELP, PEAK_PRIORITY_HELP, POPULATION_HELP, BUILDINGS_HELP, peakPriorityTitle } from '../helpText'
 
 type SortKey =
   | 'name'
@@ -15,12 +15,14 @@ type SortKey =
   | 'population'
   | 'discovered_date'
   | 'priority_score'
+  | 'peak_priority'
 type SortDirection = 'asc' | 'desc'
 
 const PAGE_SIZE = 100
 
 const COLUMNS: { key: SortKey; label: string; hint?: string }[] = [
   { key: 'priority_score', label: 'Priority', hint: PRIORITY_SCORE_HELP },
+  { key: 'peak_priority', label: 'Peak', hint: PEAK_PRIORITY_HELP },
   { key: 'name', label: 'Name' },
   { key: 'state', label: 'State' },
   { key: 'discovered_date', label: 'Discovered' },
@@ -34,6 +36,8 @@ function getSortValue(fire: Fire, key: SortKey): string | number {
   switch (key) {
     case 'priority_score':
       return fire.priority_score ?? -1
+    case 'peak_priority':
+      return fire.peak_priority_score ?? -1
     case 'buildings':
       return exposureAtBand(fire.exposure, 2400)?.building_count ?? -1
     case 'population':
@@ -75,7 +79,10 @@ export function FireTable({ fires, onSelectFire }: FireTableProps) {
     const av = getSortValue(a, sortKey)
     const bv = getSortValue(b, sortKey)
     const cmp = typeof av === 'string' ? av.localeCompare(bv as string) : (av as number) - (bv as number)
-    return sortDirection === 'asc' ? cmp : -cmp
+    if (cmp !== 0) return sortDirection === 'asc' ? cmp : -cmp
+    // Tie-break by peak (highest first) - mainly orders historical fires
+    // among themselves when sorting by today's priority, where they're all "—".
+    return (b.peak_priority_score ?? -1) - (a.peak_priority_score ?? -1)
   })
   const visible = sorted.slice(0, visibleCount)
 
@@ -112,10 +119,20 @@ export function FireTable({ fires, onSelectFire }: FireTableProps) {
               const exp2400 = exposureAtBand(f.exposure, 2400)
               const score = f.priority_score
               const priorityTier = score == null ? 'neutral' : score >= 50 ? 'red' : score >= 20 ? 'orange' : 'neutral'
+              const peak = f.peak_priority_score
+              const peakTier = peak == null ? 'neutral' : peak >= 50 ? 'red' : peak >= 20 ? 'orange' : 'neutral'
               return (
                 <tr key={f.id} className={f.is_stale ? 'fire-row--stale' : undefined} onClick={() => onSelectFire(f.id)}>
                   <td>
                     <span className={`priority-badge priority-badge--${priorityTier}`}>{score ?? '—'}</span>
+                  </td>
+                  <td>
+                    <span
+                      className={`priority-badge priority-badge--${peakTier}${f.peak_priority_reconstructed ? ' priority-badge--reconstructed' : ''}`}
+                      title={peakPriorityTitle(peak, f.peak_priority_at, f.peak_priority_reconstructed)}
+                    >
+                      {peak != null ? Math.round(peak * 10) / 10 : '—'}
+                    </span>
                   </td>
                   <td>
                     {f.name}

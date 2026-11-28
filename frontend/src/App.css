@@ -753,6 +753,13 @@
   color: var(--accent-orange);
 }
 
+/* Peak reconstructed after the fact (pre-Nov-2026 fires) rather than
+   recorded live - dashed outline so it reads as an estimate. */
+.priority-badge--reconstructed {
+  outline: 1px dashed currentColor;
+  outline-offset: -1px;
+}
+
 .priority-badge--neutral {
   background: var(--bg-hover);
   color: var(--text-muted);

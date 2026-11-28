@@ -59,6 +59,11 @@ queue / job definition, ECR repo and the CDSE secret all stay in place
   `DATABASE_PUBLIC_URL` in the local `.env` is therefore dead. For direct DB
   access, use `railway connect Postgres` (needs the Railway CLI) or
   temporarily add public access, rather than leaving it open.
+- **Migrations run automatically** via the WildfireDashboard service's
+  Railway Pre-deploy Command (`alembic upgrade head`, set 2026-11-28), so
+  schema changes no longer need DB access from this machine. If that
+  command fails, Railway aborts the deploy and keeps the previous one
+  running - check the deployment's logs.
 - **Don't set `DATABASE_PUBLIC_URL` on the Railway service** - `config.py`
   prefers it over `DATABASE_URL`, which would route the backend through the
   public proxy.

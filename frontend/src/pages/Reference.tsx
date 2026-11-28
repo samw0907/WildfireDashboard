@@ -243,6 +243,17 @@ export function Reference() {
           score of 50 today and a score of 50 next week don't necessarily represent the same
           underlying risk, since the fire list it's ranked against has changed.
         </p>
+        <p>
+          <strong>Peak priority</strong> is the highest score a fire reached while it was live,
+          recorded as the score is recomputed (every ~15 minutes). It exists so a historical fire -
+          one no longer in NIFC's current feed, which therefore has no score today - can still show
+          how serious it was. It carries the same caveat as the score itself: it's relative to the
+          fires tracked at the time. For fires tracked before the November 2026 restart, no peak was
+          ever recorded, so theirs is <em>reconstructed</em> once by scoring that group of fires
+          from their last known state, without the Red Flag bonus since alert history wasn't kept.
+          It's a close approximation of how they ranked against each other then, not a recorded
+          value, and is marked as reconstructed wherever it's shown.
+        </p>
       </section>
 
       <section id="sar-methodology">
