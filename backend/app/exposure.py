@@ -22,7 +22,7 @@ from . import census, geo, overpass
 from .config import get_settings
 from .db import SessionLocal
 from .models import BuildingCache, ExposureStat, Fire
-from .staleness import is_fire_stale, stale_cutoff
+from .staleness import historical_cutoff, is_fire_stale
 
 logger = logging.getLogger(__name__)
 
@@ -182,14 +182,14 @@ def fires_needing_recompute(session: Session) -> list[Fire]:
     for fire_id, band in session.execute(select(ExposureStat.fire_id, ExposureStat.buffer_meters).distinct()):
         bands_by_fire.setdefault(fire_id, set()).add(band)
     required_bands = set(BUFFER_BANDS)
-    stale_before = stale_cutoff()
+    stale_before = historical_cutoff(session)
 
     to_recompute = []
     for fire in fires:
         cache = cache_by_fire.get(fire.id)
         has_all_bands = required_bands.issubset(bands_by_fire.get(fire.id, set()))
         if is_fire_stale(fire, stale_before) and cache is not None and has_all_bands:
-            # Stale fire with complete exposure data - frozen, never
+            # Historical fire with complete exposure data - frozen, never
             # refreshed (see staleness.py). A stale fire still missing data
             # gets one final compute so it isn't left blank.
             continue
@@ -267,11 +267,18 @@ def run_exposure_cycle() -> None:
 
         with httpx.Client(timeout=overpass.HTTP_TIMEOUT, headers=overpass.HEADERS) as client:
             for i, fire in enumerate(fires):
+                # Read the ID up front: after a rollback the ORM object is
+                # expired, and if ingestion pruned this fire mid-cycle,
+                # touching fire.id in the except block would itself raise
+                # (ObjectDeletedError) and abort the whole cycle - seen live
+                # on the 2026-11-28 restart, when ingestion pruned 86 fires
+                # concurrently with the first exposure cycle.
+                fire_id = fire.id
                 try:
                     compute_exposure_for_fire(session, fire, client)
                 except Exception:
                     session.rollback()
-                    logger.exception("Exposure computation failed for fire %s - will retry next cycle", fire.id)
+                    logger.exception("Exposure computation failed for fire %s - will retry next cycle", fire_id)
                 if i < len(fires) - 1:
                     time.sleep(REQUEST_DELAY_SECONDS)
     finally:

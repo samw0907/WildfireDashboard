@@ -7,6 +7,7 @@ import { PageLoading } from '../components/PageLoading'
 import { FireMap } from '../components/FireMap'
 import { FireFilters, EMPTY_FILTERS, applyFilters, type FiltersState } from '../components/FireFilters'
 import { FireTable } from '../components/FireTable'
+import { useShowHistorical, visibleInOverview } from '../useShowHistorical'
 import { FlameIcon, AreaIcon, BuildingIcon, PeopleIcon, WarningIcon } from '../components/icons'
 
 function sumBand(fires: Fire[], band: number, field: 'building_count' | 'population_est'): number {
@@ -17,6 +18,7 @@ export function Dashboard() {
   const [fires, setFires] = useState<Fire[] | null>(null)
   const [error, setError] = useState(false)
   const [filters, setFilters] = useState<FiltersState>(EMPTY_FILTERS)
+  const { showHistorical, setShowHistorical } = useShowHistorical()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -25,7 +27,20 @@ export function Dashboard() {
       .catch(() => setError(true))
   }, [])
 
-  const filteredFires = useMemo(() => (fires ? applyFilters(fires, filters) : []), [fires, filters])
+  // Overview set: live fires, plus SAR-assessed historical fires always,
+  // plus every other historical fire only when the toggle is on. The map
+  // and table both draw from this; headline totals use live fires only.
+  const overviewFires = useMemo(
+    () => (fires ?? []).filter((f) => visibleInOverview(f, showHistorical)),
+    [fires, showHistorical],
+  )
+  const togglableHistoricalCount = (fires ?? []).filter((f) => f.is_stale && !f.has_acquisition).length
+  const historicalToggle = {
+    show: showHistorical,
+    onChange: setShowHistorical,
+    count: togglableHistoricalCount,
+  }
+  const filteredFires = useMemo(() => applyFilters(overviewFires, filters), [overviewFires, filters])
 
   if (error) {
     return (
@@ -36,8 +51,8 @@ export function Dashboard() {
   }
 
   // Headline stats describe the current situation, so they count live
-  // fires only - stale fires (no NIFC update in 28+ days) are still in
-  // the table/map below, just not summed into "active" totals.
+  // fires only, whatever the historical toggle says - historical fires
+  // (incl. SAR-assessed ones) are never summed into "active" totals.
   const liveFires = fires ? fires.filter((f) => !f.is_stale) : []
   const staleCount = fires ? fires.length - liveFires.length : 0
   const totalAcres = liveFires.reduce((sum, f) => sum + (f.acres ?? 0), 0)
@@ -91,8 +106,9 @@ export function Dashboard() {
           )}
           {staleCount > 0 && (
             <p className="exposure-note">
-              Totals above count live fires only. {staleCount} stale fire{staleCount === 1 ? '' : 's'} (no NIFC
-              update in 28+ days) are kept below as historical data.
+              Totals above count live fires only. {staleCount} historical fire{staleCount === 1 ? '' : 's'} (no
+              longer in NIFC&apos;s current feed) are kept as reference data - SAR-assessed ones are always listed
+              below, the rest via &ldquo;Show historical fires&rdquo;.
             </p>
           )}
         </>
@@ -108,14 +124,26 @@ export function Dashboard() {
             <PageLoading />`, which is exactly why Red Flag Warnings loaded
             immediately on the standalone Map page but lagged/appeared "not
             working" here. */}
-        <FireMap fires={fires ?? []} onSelectFire={(id) => navigate(`/fires/${id}`)} enableAlerts />
+        <FireMap
+          fires={overviewFires}
+          onSelectFire={(id) => navigate(`/fires/${id}`)}
+          enableAlerts
+          historicalToggle={historicalToggle}
+        />
       </div>
 
       {fires ? (
         <>
-          <FireFilters fires={fires} filters={filters} onChange={setFilters} />
+          <FireFilters
+            fires={overviewFires}
+            filters={filters}
+            onChange={setFilters}
+            showHistorical={showHistorical}
+            onShowHistoricalChange={setShowHistorical}
+            historicalCount={togglableHistoricalCount}
+          />
           <p className="filter-result-count">
-            Showing {filteredFires.length} of {fires.length} fires
+            Showing {filteredFires.length} of {overviewFires.length} fires
           </p>
           <FireTable fires={filteredFires} onSelectFire={(id) => navigate(`/fires/${id}`)} />
         </>

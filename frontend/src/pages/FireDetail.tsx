@@ -7,7 +7,7 @@ import { FireNotes } from '../components/FireNotes'
 import { PageLoading } from '../components/PageLoading'
 import { InfoHint } from '../components/InfoHint'
 import { RfwBadge } from '../components/RfwBadge'
-import { StaleBadge } from '../components/StaleBadge'
+import { HistoricalBadge } from '../components/HistoricalBadge'
 import { COMPLEXITY_HELP, SOURCE_HELP, EXPOSURE_BANDS_HELP, FORECAST_HELP } from '../helpText'
 import {
   BuildingIcon,
@@ -114,7 +114,7 @@ export function FireDetail() {
       </p>
 
       <div className="incident-badges">
-        {fire.is_stale && <StaleBadge />}
+        {fire.is_stale && <HistoricalBadge />}
         {fire.in_active_fire_weather_warning && <RfwBadge />}
         {fire.percent_contained != null && <span className="badge">{fire.percent_contained}% contained</span>}
         {fire.fire_cause && <span className="badge">Cause: {fire.fire_cause}</span>}

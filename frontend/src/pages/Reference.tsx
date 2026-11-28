@@ -423,6 +423,14 @@ export function Reference() {
             certification - see <a href="#priority-score">above</a> for how it's computed.
           </li>
           <li>
+            <strong>Historical fires</strong> are ones NIFC's current feed no longer carries (missing
+            for 24+ hours while ingestion itself keeps succeeding). They're kept as reference data:
+            hidden from overview pages by default (toggle "Show historical fires"), except
+            SAR-assessed ones, which always stay listed. They're drawn grey on the map, left out of
+            the headline totals and today's priority ranking, and their exposure figures are frozen
+            at their last update.
+          </li>
+          <li>
             SAR acquisition scene picking shows real, live candidates and a real coverage check,
             but does not automate orbit/track selection - a human still picks the scenes. Once
             confirmed, real compute runs on AWS (see <a href="#sar-methodology">above</a>).

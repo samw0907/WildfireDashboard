@@ -48,6 +48,11 @@ interface FireMapProps {
   // relative to the already-drawn buffer rings already tells you which
   // band a building falls in.
   buildings?: GeoJSON.FeatureCollection | null
+  // Overview maps only: offers the shared "show historical fires" toggle
+  // in the Layers panel (see useShowHistorical.ts). Visibility filtering
+  // itself happens in the page - this map just draws whatever `fires` it's
+  // given, with historical ones (is_stale) always greyed out.
+  historicalToggle?: { show: boolean; onChange: (show: boolean) => void; count: number }
 }
 
 const SOURCE_ID = 'fires'
@@ -98,6 +103,9 @@ const DAMAGE_CLASS_COLORS: Record<string, string> = {
   unconfirmed: '#92400e',
 }
 const BUILDINGS_SOURCE_ID = 'buildings'
+// Neutral slate grey for historical fires (no longer in NIFC's feed) -
+// reads as "not current" against the red/orange live perimeters.
+const HISTORICAL_COLOR = '#94a3b8'
 // Slate blue-gray - distinct from every other hue family already in use
 // here (warm fire/buffer gradient, violet alerts, blue/cyan scenes, dark
 // maroon burn area, red/orange/green/gray SAR damage classes), so plain
@@ -153,6 +161,7 @@ export function FireMap({
   scenesConfirmed,
   sarResults,
   buildings,
+  historicalToggle,
 }: FireMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
@@ -349,7 +358,10 @@ export function FireMap({
         type: 'fill',
         source: SOURCE_ID,
         layout: { visibility: 'visible' },
-        paint: { 'fill-color': FIRE_PERIMETER_FILL_COLOR, 'fill-opacity': 0.35 },
+        paint: {
+          'fill-color': ['case', ['get', 'isStale'], HISTORICAL_COLOR, FIRE_PERIMETER_FILL_COLOR],
+          'fill-opacity': ['case', ['get', 'isStale'], 0.2, 0.35],
+        },
       })
       map.addLayer({
         id: LINE_LAYER_ID,
@@ -357,7 +369,7 @@ export function FireMap({
         source: SOURCE_ID,
         layout: { visibility: 'visible' },
         paint: {
-          'line-color': '#dc2626',
+          'line-color': ['case', ['get', 'isStale'], HISTORICAL_COLOR, '#dc2626'],
           'line-width': ['case', ['boolean', ['feature-state', 'hover'], false], 3.5, 1.5],
         },
       })
@@ -489,7 +501,7 @@ export function FireMap({
         features: fires.map((f) => ({
           type: 'Feature',
           geometry: f.perimeter,
-          properties: { fireId: f.id, name: f.name },
+          properties: { fireId: f.id, name: f.name, isStale: f.is_stale },
         })),
       }
       source.setData(featureCollection)
@@ -725,6 +737,19 @@ export function FireMap({
                 />
                 Fire perimeter (reported)
               </label>
+              {historicalToggle && historicalToggle.count > 0 && (
+                <label
+                  className="map-layers-option"
+                  title="Fires no longer in NIFC's current feed, drawn in grey. SAR-assessed fires are always shown."
+                >
+                  <input
+                    type="checkbox"
+                    checked={historicalToggle.show}
+                    onChange={(e) => historicalToggle.onChange(e.target.checked)}
+                  />
+                  Historical fires ({historicalToggle.count})
+                </label>
+              )}
               {hasBurnPerimeterToggle && (
                 <label
                   className="map-layers-option"

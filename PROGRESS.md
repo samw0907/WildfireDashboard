@@ -169,15 +169,19 @@ behind anything marked as a real choice, not just what got built.
       (see below), not the main backend.
 
 ## Backlog / future ideas (not started, logged for later)
-- [ ] **Priority score vs. stale fires** (raised 2026-11-28, deferred until
-      the redeploy is done): since the Nov 2026 revival the DB holds ~366
-      stale fires (no NIFC update in 28+ days, flagged `is_stale`, exposure
-      frozen - see `backend/app/staleness.py`). They still count in the
-      priority score's max-normalization, so they shift live fires' scores.
-      Idea: the active priority score covers live fires only (stale fires
-      show "—"), plus a new "peak priority" column recording how serious a
-      fire was at its worst. Needs a stored per-fire peak, since scores are
-      computed on the fly and not persisted today.
+- [x] **Historical fires** (2026-11-28, on the revival after the Aug-Nov
+      pause): ~344 summer fires came back that NIFC no longer reports.
+      Flagged `is_stale` ("Historical" in the UI) when missing from NIFC's
+      feed for 24h+ relative to the last *successful* ingestion (so an
+      outage can't flip everything) - `backend/app/staleness.py`. Exposure
+      frozen, excluded from today's priority ranking (score shown "—") and
+      headline totals; hidden from Dashboard/Map by default via a shared
+      remembered "Show historical fires" toggle, except SAR-assessed fires,
+      which always stay listed (greyed on the map).
+- [ ] **Peak priority score** (raised 2026-11-28): a separate column for
+      how serious a fire was at its worst, so historical SAR-assessed fires
+      can show they were high priority even though today's score is "—".
+      Needs a stored per-fire peak, since scores are computed on the fly.
 - [ ] Smoke / air quality overlay (NOAA HMS smoke or EPA AirNow) - extends
       exposure-first framing beyond the fire's physical footprint
 - [x] Satellite imagery basemap toggle - built via Esri World Imagery

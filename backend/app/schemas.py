@@ -24,7 +24,7 @@ class FireOut(BaseModel):
     fire_cause: str | None
     complexity_level: str | None
     state: str | None
-    priority_score: float
+    priority_score: float | None  # None = historical fire, not ranked (see staleness.py)
     in_active_fire_weather_warning: bool
     # True if this fire has ever had at least one SAR acquisition requested
     # (any status), so the fires table can flag "already worked on this

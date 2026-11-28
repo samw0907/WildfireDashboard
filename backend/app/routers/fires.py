@@ -14,7 +14,7 @@ from ..exposure import BUFFER_BANDS, compute_exposure_for_fire
 from ..models import Acquisition, BuildingCache, ExposureStat, Fire, FireNote
 from ..nws import fires_in_active_warnings, get_cached_alerts
 from ..priority import compute_priority_scores
-from ..staleness import is_fire_stale
+from ..staleness import historical_cutoff, is_fire_stale
 from ..schemas import (
     ExposureStatOut,
     FireDetailOut,
@@ -79,7 +79,12 @@ def _fire_ids_with_acquisitions(session: Session, fire_ids: list[str]) -> set[st
 
 
 def _to_fire_out(
-    fire: Fire, exposure: list[ExposureStat], priority_score: float, in_warning: bool, has_acquisition: bool
+    fire: Fire,
+    exposure: list[ExposureStat],
+    priority_score: float | None,
+    in_warning: bool,
+    has_acquisition: bool,
+    is_stale: bool,
 ) -> FireOut:
     return FireOut(
         id=fire.id,
@@ -96,9 +101,22 @@ def _to_fire_out(
         priority_score=priority_score,
         in_active_fire_weather_warning=in_warning,
         has_acquisition=has_acquisition,
-        is_stale=is_fire_stale(fire),
+        is_stale=is_stale,
         exposure=[ExposureStatOut.model_validate(e) for e in exposure],
     )
+
+
+def _stale_fire_ids(session: Session, fires) -> set[str]:
+    cutoff = historical_cutoff(session)
+    return {f.id for f in fires if is_fire_stale(f, cutoff)}
+
+
+def _live_priority_scores(fires, stale_ids: set[str], exposure_by_fire, flagged: set[str]) -> dict[str, float]:
+    """Priority is relative to today's fire list, so historical fires are
+    left out of the ranking entirely (no score -> shown as "-") rather than
+    distorting the normalization for live fires."""
+    live = [f for f in fires if f.id not in stale_ids]
+    return compute_priority_scores(live, exposure_by_fire, flagged)
 
 
 @router.get("/fires", response_model=list[FireOut])
@@ -106,10 +124,13 @@ def list_fires(db: Session = Depends(get_db)):
     fires = db.scalars(select(Fire).order_by(Fire.source_updated.desc())).all()
     exposure_by_fire = _latest_exposure_by_fire(db, [f.id for f in fires])
     flagged = fires_in_active_warnings(list(fires), get_cached_alerts())
-    scores = compute_priority_scores(list(fires), exposure_by_fire, flagged)
+    stale_ids = _stale_fire_ids(db, fires)
+    scores = _live_priority_scores(fires, stale_ids, exposure_by_fire, flagged)
     acquired = _fire_ids_with_acquisitions(db, [f.id for f in fires])
     return [
-        _to_fire_out(f, exposure_by_fire.get(f.id, []), scores.get(f.id, 0.0), f.id in flagged, f.id in acquired)
+        _to_fire_out(
+            f, exposure_by_fire.get(f.id, []), scores.get(f.id), f.id in flagged, f.id in acquired, f.id in stale_ids
+        )
         for f in fires
     ]
 
@@ -125,14 +146,20 @@ def get_fire(fire_id: str, db: Session = Depends(get_db)):
     all_fires = db.scalars(select(Fire)).all()
     exposure_by_fire = _latest_exposure_by_fire(db, [f.id for f in all_fires])
     flagged = fires_in_active_warnings(list(all_fires), get_cached_alerts())
-    scores = compute_priority_scores(list(all_fires), exposure_by_fire, flagged)
+    stale_ids = _stale_fire_ids(db, all_fires)
+    scores = _live_priority_scores(all_fires, stale_ids, exposure_by_fire, flagged)
 
     cache = db.get(BuildingCache, fire_id)
     buffers = {str(band): mapping(geo.buffer_meters(fire.perimeter, band)) for band in MAP_BUFFER_BANDS}
     has_acquisition = fire_id in _fire_ids_with_acquisitions(db, [fire_id])
 
     base = _to_fire_out(
-        fire, exposure_by_fire.get(fire_id, []), scores.get(fire_id, 0.0), fire_id in flagged, has_acquisition
+        fire,
+        exposure_by_fire.get(fire_id, []),
+        scores.get(fire_id),
+        fire_id in flagged,
+        has_acquisition,
+        fire_id in stale_ids,
     )
     return FireDetailOut(**base.model_dump(), buildings=cache.buildings if cache else None, buffers=buffers)
 

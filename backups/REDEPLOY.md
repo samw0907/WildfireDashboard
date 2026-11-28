@@ -1,58 +1,95 @@
-# Redeploying after the 2026-08-28 Railway teardown
+# Taking WildfireDashboard offline / bringing it back
 
-Backend + Postgres were deleted on Railway to stop ongoing compute cost
-(no pause option available on the plan at the time). Frontend (S3/CloudFront)
-and AWS Batch/ECR were left untouched - they don't cost anything meaningful
-while idle, so there's nothing to restore there.
+Last brought back up: 2026-11-28 (after an Aug 28 - Nov 28 2026 pause).
+Steps below are what actually worked that time, not a plan.
 
-## What was saved
+## What "offline" actually means here
 
-- Full DB backup: `backups/wildfiredashboard_backup_20260828T105032Z.sql`
-  (verified: 448 fires, 7 acquisitions, 53,620 exposure_stats rows, 6 fire
-  notes, 310 building_cache rows - a complete snapshot, not a partial one).
-- The actual SAR result files (figures, rasters, GeoJSON) were never in
-  Railway at all - they live in the S3 results bucket
-  (`wildfiredashboard-sar-results-497537671259`), untouched by this
-  teardown, so they survive regardless of the DB restore below.
+On 2026-08-28 the Railway deployments were removed to stop compute cost, but
+the Railway **project, both services and the Postgres volume survived**
+(project `zestful-perception`, environment `production`):
 
-## To bring the backend back up
+- `WildfireDashboard` service - settings (root dir `/backend`, branch
+  `master`, auto-deploy on push) and all env vars were still there.
+- `Postgres` service + `postgres-volume` - the database came back intact on
+  redeploy (Postgres logs: "Database directory appears to contain a
+  database; Skipping initialization", then crash recovery). No restore was
+  needed.
+- Domain `wildfiredashboard-production.up.railway.app` was kept, so nothing
+  that hardcodes it needed changing (`deploy.sh`, the Batch job definition's
+  `WILDFIRE_API_BASE_URL`, the backend's own `WILDFIRE_API_BASE_URL`).
 
-1. Create a new Postgres service on Railway (or point at any Postgres 18+
-   instance).
-2. Restore the backup: `psql "<new DATABASE_PUBLIC_URL>" < backups/wildfiredashboard_backup_20260828T105032Z.sql`
-   (or skip this entirely and let the app rebuild its own state from NIFC -
-   the fire list will refill on its own; only the 7 acquisitions and their
-   analyst notes are genuinely non-reconstructible, since re-running SAR
-   costs real Batch compute again and old fires may no longer be in NIFC's
-   live feed to re-ingest).
-3. Create a new Railway web service from this repo's `backend/` directory
-   (start command is already in `backend/Procfile`:
-   `uvicorn app.main:app --host 0.0.0.0 --port $PORT`).
-4. Set these environment variables (values are in the local `.env` at repo
-   root - not reproduced here):
-   `ADMIN_ACCESS_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_REGION`,
-   `AWS_SECRET_ACCESS_KEY`, `CDSE_PASSWORD`, `CDSE_USER`, `CENSUS_API_KEY`,
-   `CORS_ALLOWED_ORIGINS`, `DATABASE_URL`, `DATABASE_PUBLIC_URL`,
-   `EXPOSURE_STALENESS_HOURS` (=24, not 3 - see config.py comment),
-   `NIFC_INGESTION_INTERVAL_MINUTES` (=15), `RECOMPUTE_API_KEY`,
-   `SAR_BATCH_JOB_DEFINITION`, `SAR_BATCH_JOB_QUEUE`, `SAR_RESULTS_BUCKET`,
-   `WILDFIRE_API_BASE_URL` (the new Railway URL, once known).
-5. Update `WILDFIRE_API_BASE_URL` and the frontend's `VITE_API_BASE_URL`
-   (in `deploy.sh`) if the new Railway URL differs from the old
-   `wildfiredashboard-production.up.railway.app`.
-6. Run `alembic upgrade head` from `backend/` (with `DATABASE_PUBLIC_URL`
-   set) if restoring from a fresh empty DB rather than the SQL backup -
-   not needed if you restored the backup above, since it already includes
-   `alembic_version`.
-7. Redeploy the frontend: `bash deploy.sh` from repo root (rebuilds against
-   whatever `PRODUCTION_API_URL` is set inside it - update that constant
-   first if the Railway URL changed).
+AWS was never torn down: S3 frontend bucket + CloudFront `E1VCY3J0XQGN24`,
+the SAR results bucket (~24 GB, all 7 acquisitions), Batch compute env /
+queue / job definition, ECR repo and the CDSE secret all stay in place
+(idle cost is small - mainly S3 storage).
 
-## Not restored / accepted as gone
+## To take it offline again
 
-- Live NIFC ingestion obviously restarts fresh - any fires that dropped out
-  of NIFC's feed during the downtime just won't reappear (expected, not a
-  bug).
-- Exposure/population data will need to recompute from scratch for any
-  fire not restored from the SQL backup - normal first-run behavior, same
-  as this project's very first deploy.
+1. `bash deploy-offline.sh` (Git Bash - see note below) - swaps `index.html`
+   for the "Currently offline" page.
+2. Railway → each service → Deployments → ⋮ on the active deployment →
+   Remove. Don't delete the services or the volume - that's what made the
+   2026-11 revival a non-event.
+
+## To bring it back
+
+1. **Railway**: open project `zestful-perception` → click `Postgres` →
+   Deployments → ⋮ on the latest → Redeploy. Wait for "database system is
+   ready to accept connections" in its logs. Then the same for
+   `WildfireDashboard` (or just push to `master` - auto-deploy is on).
+2. **Check the backend**: `/health` → `{"status":"ok"}`, `/api/status` →
+   `"live"` within ~15 min, Deploy Logs show `NIFC ingestion succeeded`.
+3. **Frontend**: from the repo root, in **Git Bash** (in PowerShell, plain
+   `bash` launches WSL, which isn't set up on this machine):
+   `& "C:\Program Files\Git\bin\bash.exe" deploy.sh`
+   Then hard-refresh the site (Ctrl+Shift+R).
+
+## Gotchas found on the 2026-11 revival
+
+- **Unpinned dependencies broke the first redeploy.** A fresh build pulled
+  SQLAlchemy 2.1, whose default driver for `postgresql://` switched to
+  psycopg v3 (crash: `No module named 'psycopg'`). Fixed by pinning
+  `backend/requirements.txt` and forcing `postgresql+psycopg2://` in
+  `config.py`. If a later revival crashes at import, suspect version drift
+  first.
+- **Postgres public access is off** (removed at some point - no TCP proxy).
+  The backend uses the private `postgres.railway.internal` URL, so it
+  doesn't need it, and leaving it off avoids egress cost and exposure. The
+  `DATABASE_PUBLIC_URL` in the local `.env` is therefore dead. For direct DB
+  access, use `railway connect Postgres` (needs the Railway CLI) or
+  temporarily add public access, rather than leaving it open.
+- **Don't set `DATABASE_PUBLIC_URL` on the Railway service** - `config.py`
+  prefers it over `DATABASE_URL`, which would route the backend through the
+  public proxy.
+- **`CORS_ALLOWED_ORIGINS` on Railway must include
+  `https://d3qmrxoydtsnh7.cloudfront.net`.** The local `.env` value is
+  localhost-only - don't copy it across.
+- **Startup race**: the first ingestion cycle can prune fires while the
+  first exposure cycle is mid-list. Now handled (`exposure.py`), but the
+  first cycle after a long pause still logs some noise.
+- **Old fires come back as "historical"**: fires >100 acres are never
+  pruned, so the summer fires stay in the DB. They're flagged `is_stale`
+  (no longer in NIFC's feed - see `backend/app/staleness.py`), hidden from
+  overview pages by default (SAR-assessed ones always shown), excluded from
+  totals and today's priority ranking, and never recomputed.
+- **Railway usage limits are workspace-wide** - check the workspace Usage
+  page if NatCatDashboard is running in the same workspace, since both
+  count against the same hard cap.
+
+## Backup (safety net only - wasn't needed in 2026-11)
+
+`backups/wildfiredashboard_backup_20260828T105032Z.sql` (gitignored, 128 MB,
+Postgres 18.6 plain-SQL dump, alembic head `b40fad98c22b`: 448 fires, 7
+acquisitions, 6 notes, 310 building_cache rows, 53,620 exposure_stats rows).
+The live volume is ~36 min newer than this dump.
+
+If the volume is ever lost: create a new Postgres 18 service, then restore
+with a psql 17.6+ client (the dump uses `\restrict`, which older psql
+rejects) - e.g. via Docker: `docker run --rm -i postgres:18 psql
+"<DATABASE_PUBLIC_URL>" < backups/wildfiredashboard_backup_20260828T105032Z.sql`
+(needs public access enabled temporarily). Then point the backend's
+`DATABASE_URL` at it (preferably as `${{Postgres.DATABASE_URL}}`). Check
+whether the new Railway URL differs and, if so, update `deploy.sh`, the
+backend's `WILDFIRE_API_BASE_URL`, and re-register the Batch job definition
+(its `WILDFIRE_API_BASE_URL` is baked in - `sar-compute/batch-job-definition.json`).

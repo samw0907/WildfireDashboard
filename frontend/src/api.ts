@@ -21,14 +21,15 @@ export interface Fire {
   fire_cause: string | null
   complexity_level: string | null
   state: string | null
-  priority_score: number
+  // null for historical fires - today's ranking only covers live fires.
+  priority_score: number | null
   in_active_fire_weather_warning: boolean
   // True if this fire has ever had at least one SAR acquisition requested
   // (any status - marked, processing, complete, or failed), so the fires
   // table can flag "already worked on this one" at a glance.
   has_acquisition: boolean
-  // No NIFC update for 28+ days - kept as historical/demo data, exposure
-  // figures frozen at their last compute (see backend staleness.py).
+  // "Historical" in the UI: no longer in NIFC's current feed - kept as
+  // demo data, exposure frozen at its last compute (backend staleness.py).
   is_stale: boolean
   exposure: ExposureStat[]
 }

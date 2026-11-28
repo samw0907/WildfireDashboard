@@ -3,7 +3,7 @@ import { exposureAtBand, type Fire } from '../api'
 import { AcquisitionBadge } from './AcquisitionBadge'
 import { InfoHint } from './InfoHint'
 import { RfwBadge } from './RfwBadge'
-import { StaleBadge } from './StaleBadge'
+import { HistoricalBadge } from './HistoricalBadge'
 import { PRIORITY_SCORE_HELP, POPULATION_HELP, BUILDINGS_HELP } from '../helpText'
 
 type SortKey =
@@ -33,7 +33,7 @@ const COLUMNS: { key: SortKey; label: string; hint?: string }[] = [
 function getSortValue(fire: Fire, key: SortKey): string | number {
   switch (key) {
     case 'priority_score':
-      return fire.priority_score
+      return fire.priority_score ?? -1
     case 'buildings':
       return exposureAtBand(fire.exposure, 2400)?.building_count ?? -1
     case 'population':
@@ -68,8 +68,8 @@ export function FireTable({ fires, onSelectFire }: FireTableProps) {
     setVisibleCount(PAGE_SIZE)
   }, [fires])
 
-  // Live fires always sort above stale ones, whichever column/direction
-  // is chosen - stale fires are historical data, not current candidates.
+  // Live fires always sort above historical ones, whichever column/
+  // direction is chosen - historical fires aren't current candidates.
   const sorted = [...fires].sort((a, b) => {
     if (a.is_stale !== b.is_stale) return a.is_stale ? 1 : -1
     const av = getSortValue(a, sortKey)
@@ -110,17 +110,18 @@ export function FireTable({ fires, onSelectFire }: FireTableProps) {
           <tbody>
             {visible.map((f) => {
               const exp2400 = exposureAtBand(f.exposure, 2400)
-              const priorityTier = f.priority_score >= 50 ? 'red' : f.priority_score >= 20 ? 'orange' : 'neutral'
+              const score = f.priority_score
+              const priorityTier = score == null ? 'neutral' : score >= 50 ? 'red' : score >= 20 ? 'orange' : 'neutral'
               return (
                 <tr key={f.id} className={f.is_stale ? 'fire-row--stale' : undefined} onClick={() => onSelectFire(f.id)}>
                   <td>
-                    <span className={`priority-badge priority-badge--${priorityTier}`}>{f.priority_score}</span>
+                    <span className={`priority-badge priority-badge--${priorityTier}`}>{score ?? '—'}</span>
                   </td>
                   <td>
                     {f.name}
                     {f.in_active_fire_weather_warning && <RfwBadge compact />}
                     {f.has_acquisition && <AcquisitionBadge compact />}
-                    {f.is_stale && <StaleBadge compact />}
+                    {f.is_stale && <HistoricalBadge compact />}
                   </td>
                   <td>{f.state ?? '—'}</td>
                   <td>{f.discovered_date ? new Date(f.discovered_date).toLocaleDateString() : '—'}</td>

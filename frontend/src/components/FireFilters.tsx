@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { exposureAtBand, type Fire } from '../api'
+import { HISTORICAL_TOOLTIP_TEXT } from './HistoricalBadge'
 
 // Population filters use the 2400m band - the widest/most complete
 // estimate, same band already used elsewhere (table, popups) as the
@@ -15,11 +16,9 @@ export interface FiltersState {
   maxAcres: string
   minPopulation: string
   maxPopulation: string
-  hideStale: boolean
 }
 
 export const EMPTY_FILTERS: FiltersState = {
-  hideStale: false,
   search: '',
   state: '',
   minContained: '',
@@ -32,7 +31,6 @@ export const EMPTY_FILTERS: FiltersState = {
 
 export function applyFilters(fires: Fire[], f: FiltersState): Fire[] {
   return fires.filter((fire) => {
-    if (f.hideStale && fire.is_stale) return false
     if (f.search && !fire.name.toLowerCase().includes(f.search.toLowerCase())) return false
     if (f.state && fire.state !== f.state) return false
     if (f.minContained !== '' && (fire.percent_contained ?? -1) < Number(f.minContained)) return false
@@ -61,23 +59,32 @@ interface FireFiltersProps {
   fires: Fire[]
   filters: FiltersState
   onChange: (filters: FiltersState) => void
+  showHistorical: boolean
+  onShowHistoricalChange: (show: boolean) => void
+  // Historical fires hidden while the toggle is off (SAR-assessed ones
+  // always stay visible, so they aren't counted here).
+  historicalCount: number
 }
 
 function uniqueSorted(values: (string | null)[]): string[] {
   return Array.from(new Set(values.filter((v): v is string => !!v))).sort()
 }
 
-export function FireFilters({ fires, filters, onChange }: FireFiltersProps) {
+export function FireFilters({
+  fires,
+  filters,
+  onChange,
+  showHistorical,
+  onShowHistoricalChange,
+  historicalCount,
+}: FireFiltersProps) {
   const [expanded, setExpanded] = useState(false)
 
   const states = uniqueSorted(fires.map((f) => f.state))
 
   const update = (patch: Partial<FiltersState>) => onChange({ ...filters, ...patch })
   const moreActiveCount = MORE_FILTER_KEYS.filter((k) => filters[k] !== '').length
-  const anyActive = (Object.keys(EMPTY_FILTERS) as (keyof FiltersState)[]).some(
-    (k) => filters[k] !== EMPTY_FILTERS[k],
-  )
-  const staleCount = fires.filter((f) => f.is_stale).length
+  const anyActive = Object.values(filters).some((v) => v !== '')
 
   return (
     <div className="filter-bar-wrap">
@@ -97,14 +104,10 @@ export function FireFilters({ fires, filters, onChange }: FireFiltersProps) {
             </option>
           ))}
         </select>
-        {staleCount > 0 && (
-          <label className="filter-checkbox">
-            <input
-              type="checkbox"
-              checked={filters.hideStale}
-              onChange={(e) => update({ hideStale: e.target.checked })}
-            />
-            Hide stale ({staleCount})
+        {historicalCount > 0 && (
+          <label className="filter-checkbox" title={HISTORICAL_TOOLTIP_TEXT}>
+            <input type="checkbox" checked={showHistorical} onChange={(e) => onShowHistoricalChange(e.target.checked)} />
+            Show historical fires ({historicalCount})
           </label>
         )}
         <button className="filter-more-toggle" onClick={() => setExpanded((e) => !e)}>

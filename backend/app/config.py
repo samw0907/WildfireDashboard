@@ -27,9 +27,10 @@ class Settings(BaseSettings):
     # fire list, a real and unnecessary cost/load driver left running far
     # longer than intended.
     exposure_staleness_hours: int = 24
-    # A fire NIFC hasn't updated in this many days is flagged stale in the
-    # API and no longer recomputed (see staleness.py).
-    fire_stale_after_days: int = 28
+    # A fire missing from NIFC's current feed for this long (relative to
+    # the last successful ingestion) is flagged historical in the API and
+    # no longer recomputed (see staleness.py).
+    fire_historical_grace_hours: int = 24
     recompute_api_key: str | None = None
     census_api_key: str | None = None
     # Gates frontend-facing admin actions (mark-for-acquisition, confirm &
