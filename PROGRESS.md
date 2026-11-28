@@ -169,6 +169,15 @@ behind anything marked as a real choice, not just what got built.
       (see below), not the main backend.
 
 ## Backlog / future ideas (not started, logged for later)
+- [ ] **Priority score vs. stale fires** (raised 2026-11-28, deferred until
+      the redeploy is done): since the Nov 2026 revival the DB holds ~366
+      stale fires (no NIFC update in 28+ days, flagged `is_stale`, exposure
+      frozen - see `backend/app/staleness.py`). They still count in the
+      priority score's max-normalization, so they shift live fires' scores.
+      Idea: the active priority score covers live fires only (stale fires
+      show "—"), plus a new "peak priority" column recording how serious a
+      fire was at its worst. Needs a stored per-fire peak, since scores are
+      computed on the fly and not persisted today.
 - [ ] Smoke / air quality overlay (NOAA HMS smoke or EPA AirNow) - extends
       exposure-first framing beyond the fire's physical footprint
 - [x] Satellite imagery basemap toggle - built via Esri World Imagery

@@ -22,6 +22,7 @@ from . import census, geo, overpass
 from .config import get_settings
 from .db import SessionLocal
 from .models import BuildingCache, ExposureStat, Fire
+from .staleness import is_fire_stale, stale_cutoff
 
 logger = logging.getLogger(__name__)
 
@@ -181,17 +182,24 @@ def fires_needing_recompute(session: Session) -> list[Fire]:
     for fire_id, band in session.execute(select(ExposureStat.fire_id, ExposureStat.buffer_meters).distinct()):
         bands_by_fire.setdefault(fire_id, set()).add(band)
     required_bands = set(BUFFER_BANDS)
+    stale_before = stale_cutoff()
 
     to_recompute = []
     for fire in fires:
         cache = cache_by_fire.get(fire.id)
+        has_all_bands = required_bands.issubset(bands_by_fire.get(fire.id, set()))
+        if is_fire_stale(fire, stale_before) and cache is not None and has_all_bands:
+            # Stale fire with complete exposure data - frozen, never
+            # refreshed (see staleness.py). A stale fire still missing data
+            # gets one final compute so it isn't left blank.
+            continue
         if cache is None:
             to_recompute.append(fire)
         elif fire.source_updated > cache.fetched_at:
             to_recompute.append(fire)  # perimeter changed since we last fetched
         elif cache.fetched_at < staleness_cutoff:
             to_recompute.append(fire)
-        elif not required_bands.issubset(bands_by_fire.get(fire.id, set())):
+        elif not has_all_bands:
             # e.g. a new buffer band (like the 0m "within perimeter" band)
             # was added to BUFFER_BANDS after this fire was last computed -
             # self-healing backfill rather than a one-off migration script.

@@ -14,6 +14,7 @@ from ..exposure import BUFFER_BANDS, compute_exposure_for_fire
 from ..models import Acquisition, BuildingCache, ExposureStat, Fire, FireNote
 from ..nws import fires_in_active_warnings, get_cached_alerts
 from ..priority import compute_priority_scores
+from ..staleness import is_fire_stale
 from ..schemas import (
     ExposureStatOut,
     FireDetailOut,
@@ -95,6 +96,7 @@ def _to_fire_out(
         priority_score=priority_score,
         in_active_fire_weather_warning=in_warning,
         has_acquisition=has_acquisition,
+        is_stale=is_fire_stale(fire),
         exposure=[ExposureStatOut.model_validate(e) for e in exposure],
     )
 

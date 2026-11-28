@@ -35,15 +35,18 @@ export function Dashboard() {
     )
   }
 
-  const totalAcres = fires ? fires.reduce((sum, f) => sum + (f.acres ?? 0), 0) : 0
-  const buildingsImpacted = fires ? sumBand(fires, 0, 'building_count') : 0
-  const buildingsUnderThreat = fires ? sumBand(fires, 2400, 'building_count') : 0
-  const populationImpacted = fires ? sumBand(fires, 0, 'population_est') : 0
-  const populationUnderThreat = fires ? sumBand(fires, 2400, 'population_est') : 0
-  const firesWithPopulation = fires
-    ? fires.filter((f) => exposureAtBand(f.exposure, 2400)?.population_est != null).length
-    : 0
-  const firesInActiveWarning = fires ? fires.filter((f) => f.in_active_fire_weather_warning).length : 0
+  // Headline stats describe the current situation, so they count live
+  // fires only - stale fires (no NIFC update in 28+ days) are still in
+  // the table/map below, just not summed into "active" totals.
+  const liveFires = fires ? fires.filter((f) => !f.is_stale) : []
+  const staleCount = fires ? fires.length - liveFires.length : 0
+  const totalAcres = liveFires.reduce((sum, f) => sum + (f.acres ?? 0), 0)
+  const buildingsImpacted = sumBand(liveFires, 0, 'building_count')
+  const buildingsUnderThreat = sumBand(liveFires, 2400, 'building_count')
+  const populationImpacted = sumBand(liveFires, 0, 'population_est')
+  const populationUnderThreat = sumBand(liveFires, 2400, 'population_est')
+  const firesWithPopulation = liveFires.filter((f) => exposureAtBand(f.exposure, 2400)?.population_est != null).length
+  const firesInActiveWarning = liveFires.filter((f) => f.in_active_fire_weather_warning).length
 
   return (
     <div className="dashboard">
@@ -53,7 +56,7 @@ export function Dashboard() {
       {fires && (
         <>
           <div className="stat-row">
-            <StatCard label="Active fires tracked" value={fires.length} icon={FlameIcon} />
+            <StatCard label="Active fires tracked" value={liveFires.length} icon={FlameIcon} />
             <StatCard
               label="Total acres"
               value={Math.round(totalAcres).toLocaleString()}
@@ -81,9 +84,15 @@ export function Dashboard() {
               underThreat={Math.round(populationUnderThreat).toLocaleString()}
             />
           </div>
-          {firesWithPopulation < fires.length && (
+          {firesWithPopulation < liveFires.length && (
             <p className="exposure-note">
-              Population totals still filling in ({firesWithPopulation} of {fires.length} fires processed).
+              Population totals still filling in ({firesWithPopulation} of {liveFires.length} fires processed).
+            </p>
+          )}
+          {staleCount > 0 && (
+            <p className="exposure-note">
+              Totals above count live fires only. {staleCount} stale fire{staleCount === 1 ? '' : 's'} (no NIFC
+              update in 28+ days) are kept below as historical data.
             </p>
           )}
         </>

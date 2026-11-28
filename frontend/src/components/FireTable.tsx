@@ -3,6 +3,7 @@ import { exposureAtBand, type Fire } from '../api'
 import { AcquisitionBadge } from './AcquisitionBadge'
 import { InfoHint } from './InfoHint'
 import { RfwBadge } from './RfwBadge'
+import { StaleBadge } from './StaleBadge'
 import { PRIORITY_SCORE_HELP, POPULATION_HELP, BUILDINGS_HELP } from '../helpText'
 
 type SortKey =
@@ -67,7 +68,10 @@ export function FireTable({ fires, onSelectFire }: FireTableProps) {
     setVisibleCount(PAGE_SIZE)
   }, [fires])
 
+  // Live fires always sort above stale ones, whichever column/direction
+  // is chosen - stale fires are historical data, not current candidates.
   const sorted = [...fires].sort((a, b) => {
+    if (a.is_stale !== b.is_stale) return a.is_stale ? 1 : -1
     const av = getSortValue(a, sortKey)
     const bv = getSortValue(b, sortKey)
     const cmp = typeof av === 'string' ? av.localeCompare(bv as string) : (av as number) - (bv as number)
@@ -108,7 +112,7 @@ export function FireTable({ fires, onSelectFire }: FireTableProps) {
               const exp2400 = exposureAtBand(f.exposure, 2400)
               const priorityTier = f.priority_score >= 50 ? 'red' : f.priority_score >= 20 ? 'orange' : 'neutral'
               return (
-                <tr key={f.id} onClick={() => onSelectFire(f.id)}>
+                <tr key={f.id} className={f.is_stale ? 'fire-row--stale' : undefined} onClick={() => onSelectFire(f.id)}>
                   <td>
                     <span className={`priority-badge priority-badge--${priorityTier}`}>{f.priority_score}</span>
                   </td>
@@ -116,6 +120,7 @@ export function FireTable({ fires, onSelectFire }: FireTableProps) {
                     {f.name}
                     {f.in_active_fire_weather_warning && <RfwBadge compact />}
                     {f.has_acquisition && <AcquisitionBadge compact />}
+                    {f.is_stale && <StaleBadge compact />}
                   </td>
                   <td>{f.state ?? '—'}</td>
                   <td>{f.discovered_date ? new Date(f.discovered_date).toLocaleDateString() : '—'}</td>

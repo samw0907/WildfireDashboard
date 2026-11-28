@@ -27,6 +27,9 @@ export interface Fire {
   // (any status - marked, processing, complete, or failed), so the fires
   // table can flag "already worked on this one" at a glance.
   has_acquisition: boolean
+  // No NIFC update for 28+ days - kept as historical/demo data, exposure
+  // figures frozen at their last compute (see backend staleness.py).
+  is_stale: boolean
   exposure: ExposureStat[]
 }
 

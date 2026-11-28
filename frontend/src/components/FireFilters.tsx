@@ -15,9 +15,11 @@ export interface FiltersState {
   maxAcres: string
   minPopulation: string
   maxPopulation: string
+  hideStale: boolean
 }
 
 export const EMPTY_FILTERS: FiltersState = {
+  hideStale: false,
   search: '',
   state: '',
   minContained: '',
@@ -30,6 +32,7 @@ export const EMPTY_FILTERS: FiltersState = {
 
 export function applyFilters(fires: Fire[], f: FiltersState): Fire[] {
   return fires.filter((fire) => {
+    if (f.hideStale && fire.is_stale) return false
     if (f.search && !fire.name.toLowerCase().includes(f.search.toLowerCase())) return false
     if (f.state && fire.state !== f.state) return false
     if (f.minContained !== '' && (fire.percent_contained ?? -1) < Number(f.minContained)) return false
@@ -71,7 +74,10 @@ export function FireFilters({ fires, filters, onChange }: FireFiltersProps) {
 
   const update = (patch: Partial<FiltersState>) => onChange({ ...filters, ...patch })
   const moreActiveCount = MORE_FILTER_KEYS.filter((k) => filters[k] !== '').length
-  const anyActive = Object.values(filters).some((v) => v !== '')
+  const anyActive = (Object.keys(EMPTY_FILTERS) as (keyof FiltersState)[]).some(
+    (k) => filters[k] !== EMPTY_FILTERS[k],
+  )
+  const staleCount = fires.filter((f) => f.is_stale).length
 
   return (
     <div className="filter-bar-wrap">
@@ -91,6 +97,16 @@ export function FireFilters({ fires, filters, onChange }: FireFiltersProps) {
             </option>
           ))}
         </select>
+        {staleCount > 0 && (
+          <label className="filter-checkbox">
+            <input
+              type="checkbox"
+              checked={filters.hideStale}
+              onChange={(e) => update({ hideStale: e.target.checked })}
+            />
+            Hide stale ({staleCount})
+          </label>
+        )}
         <button className="filter-more-toggle" onClick={() => setExpanded((e) => !e)}>
           More filters{moreActiveCount > 0 ? ` (${moreActiveCount})` : ''}
         </button>

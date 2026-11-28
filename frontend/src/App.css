@@ -791,6 +791,34 @@
   white-space: nowrap;
 }
 
+/* Grey - "historical, not current", deliberately quieter than the
+   coloured status badges. */
+.stale-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(148, 163, 184, 0.18);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.fire-table tbody tr.fire-row--stale td {
+  color: var(--text-muted);
+}
+
+.filter-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
 .fire-table td {
   padding: 10px 14px;
   border-bottom: 1px solid var(--border);

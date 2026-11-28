@@ -30,6 +30,9 @@ class FireOut(BaseModel):
     # (any status), so the fires table can flag "already worked on this
     # one" without the frontend needing a separate per-fire fetch.
     has_acquisition: bool
+    # No NIFC update in FIRE_STALE_AFTER_DAYS (see staleness.py) - kept
+    # as historical/demo data, exposure frozen at last compute.
+    is_stale: bool
     exposure: list[ExposureStatOut]
 
 
