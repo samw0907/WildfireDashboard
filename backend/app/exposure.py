@@ -16,7 +16,7 @@ import httpx
 from shapely.geometry import mapping
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from . import census, geo, overpass
 from .config import get_settings
@@ -175,8 +175,13 @@ def _compute_population_by_band(
 def fires_needing_recompute(session: Session) -> list[Fire]:
     staleness_cutoff = datetime.now(timezone.utc) - timedelta(hours=get_settings().exposure_staleness_hours)
 
-    fires = session.scalars(select(Fire)).all()
-    cache_by_fire = {c.fire_id: c for c in session.scalars(select(BuildingCache)).all()}
+    # Only metadata here: the full perimeter is lazy-loaded per fire by
+    # compute_exposure_for_fire, and the cached building GeoJSON (~36 MB
+    # across all fires) is never needed just to read its timestamp.
+    fires = session.scalars(
+        select(Fire).options(defer(Fire.perimeter), defer(Fire.perimeter_simplified))
+    ).all()
+    fetched_at_by_fire = dict(session.execute(select(BuildingCache.fire_id, BuildingCache.fetched_at)).all())
 
     bands_by_fire: dict[str, set[int]] = {}
     for fire_id, band in session.execute(select(ExposureStat.fire_id, ExposureStat.buffer_meters).distinct()):
@@ -186,18 +191,18 @@ def fires_needing_recompute(session: Session) -> list[Fire]:
 
     to_recompute = []
     for fire in fires:
-        cache = cache_by_fire.get(fire.id)
+        fetched_at = fetched_at_by_fire.get(fire.id)
         has_all_bands = required_bands.issubset(bands_by_fire.get(fire.id, set()))
-        if is_fire_stale(fire, stale_before) and cache is not None and has_all_bands:
+        if is_fire_stale(fire, stale_before) and fetched_at is not None and has_all_bands:
             # Historical fire with complete exposure data - frozen, never
             # refreshed (see staleness.py). A stale fire still missing data
             # gets one final compute so it isn't left blank.
             continue
-        if cache is None:
+        if fetched_at is None:
             to_recompute.append(fire)
-        elif fire.source_updated > cache.fetched_at:
+        elif fire.source_updated > fetched_at:
             to_recompute.append(fire)  # perimeter changed since we last fetched
-        elif cache.fetched_at < staleness_cutoff:
+        elif fetched_at < staleness_cutoff:
             to_recompute.append(fire)
         elif not has_all_bands:
             # e.g. a new buffer band (like the 0m "within perimeter" band)

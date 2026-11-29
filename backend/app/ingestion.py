@@ -9,7 +9,7 @@ from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from . import nifc
+from . import geo, nifc
 from .db import SessionLocal
 from .models import Fire, IngestionStatus
 
@@ -25,6 +25,9 @@ def upsert_fires(session: Session, records: list[dict]) -> None:
     if not records:
         return
 
+    for record in records:
+        record["perimeter_simplified"] = geo.simplify_for_display(record["perimeter"])
+
     stmt = insert(Fire).values(records)
     stmt = stmt.on_conflict_do_update(
         index_elements=[Fire.id],
@@ -32,6 +35,7 @@ def upsert_fires(session: Session, records: list[dict]) -> None:
             "name": stmt.excluded.name,
             "source": stmt.excluded.source,
             "perimeter": stmt.excluded.perimeter,
+            "perimeter_simplified": stmt.excluded.perimeter_simplified,
             "acres": stmt.excluded.acres,
             "discovered_date": stmt.excluded.discovered_date,
             "source_updated": stmt.excluded.source_updated,

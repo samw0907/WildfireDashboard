@@ -17,6 +17,10 @@ class Fire(Base):
     name: Mapped[str] = mapped_column(String, nullable=False)
     source: Mapped[str] = mapped_column(String, nullable=False)  # e.g. 'nifc_wfigs_current'
     perimeter: Mapped[dict] = mapped_column(JSONB, nullable=False)  # GeoJSON geometry
+    # Display-only simplified copy (geo.simplify_for_display), written at
+    # ingestion. Served by the fire list; bulk queries defer the full
+    # `perimeter` so it's only loaded where real geometry work needs it.
+    perimeter_simplified: Mapped[dict | None] = mapped_column(JSONB)
     acres: Mapped[float | None] = mapped_column(Numeric)
     discovered_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     source_updated: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

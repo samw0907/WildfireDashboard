@@ -26,6 +26,7 @@ import logging
 from datetime import datetime, timezone
 
 from sqlalchemy import select
+from sqlalchemy.orm import defer
 
 from .db import SessionLocal
 from .models import Fire
@@ -41,7 +42,7 @@ RECONSTRUCTION_COHORT_BEFORE = datetime(2026, 11, 28, tzinfo=timezone.utc)
 def update_peak_priority_scores() -> None:
     session = SessionLocal()
     try:
-        fires = list(session.scalars(select(Fire)).all())
+        fires = list(session.scalars(select(Fire).options(defer(Fire.perimeter))).all())
         if not fires:
             return
         exposure_by_fire = latest_exposure_by_fire(session, [f.id for f in fires])

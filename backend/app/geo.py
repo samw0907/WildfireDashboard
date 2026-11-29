@@ -8,7 +8,9 @@ and is accurate enough for these buffer bands - they're literature-grounded
 approximations already, not survey-precision figures.
 """
 
-from shapely.geometry import shape
+import math
+
+from shapely.geometry import mapping, shape
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import transform
 from pyproj import Transformer
@@ -33,3 +35,37 @@ def to_albers(geometry: BaseGeometry) -> BaseGeometry:
     calculations (e.g. areal-weighted population intersection), since area
     in raw WGS84 degrees is meaningless."""
     return transform(_to_albers, geometry)
+
+
+# Display-only simplification for overview maps (fire list / dashboard /
+# Map page). Full-resolution NIFC perimeters made GET /api/fires ~55 MB for
+# ~375 fires - the backend's main memory cost on Railway, and an ~8s page
+# load. Tolerance scales with each fire's size (0.5% of the square root of
+# its area, capped at ~50m), so small fires keep their shape: measured on the
+# live data 2026-11-29 it cut the payload ~57.7 MB -> ~3.3 MB with no fire's
+# area changing by more than 0.5%. Never used for exposure, SAR or Fire
+# Detail - those always read the full `perimeter`.
+DISPLAY_TOLERANCE_FRACTION = 0.005
+DISPLAY_TOLERANCE_MAX_DEG = 0.0005
+DISPLAY_COORD_DECIMALS = 5  # ~1m - finer is invisible on a web map
+
+
+def _round_coords(coords):
+    if coords and isinstance(coords[0], (list, tuple)):
+        return [_round_coords(c) for c in coords]
+    return [round(coords[0], DISPLAY_COORD_DECIMALS), round(coords[1], DISPLAY_COORD_DECIMALS)]
+
+
+def simplify_for_display(perimeter_geojson: dict) -> dict:
+    """Lightweight copy of a GeoJSON perimeter for overview maps. Falls back
+    to the original geometry if simplification fails or empties it."""
+    try:
+        geom = shape(perimeter_geojson)
+        tolerance = min(DISPLAY_TOLERANCE_MAX_DEG, math.sqrt(geom.area) * DISPLAY_TOLERANCE_FRACTION)
+        simplified = geom.simplify(tolerance, preserve_topology=True)
+        if simplified.is_empty:
+            return perimeter_geojson
+        out = mapping(simplified)
+        return {"type": out["type"], "coordinates": _round_coords(out["coordinates"])}
+    except Exception:
+        return perimeter_geojson

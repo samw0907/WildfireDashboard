@@ -4,7 +4,7 @@ import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException
 from shapely.geometry import mapping, shape
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from .. import geo, overpass, weather
 from ..auth import require_admin_key
@@ -54,6 +54,7 @@ def _fire_ids_with_acquisitions(session: Session, fire_ids: list[str]) -> set[st
 
 def _to_fire_out(
     fire: Fire,
+    perimeter: dict,
     exposure: list[ExposureStat],
     priority_score: float | None,
     in_warning: bool,
@@ -64,7 +65,7 @@ def _to_fire_out(
         id=fire.id,
         name=fire.name,
         source=fire.source,
-        perimeter=fire.perimeter,
+        perimeter=perimeter,
         acres=fire.acres,
         discovered_date=fire.discovered_date,
         source_updated=fire.source_updated,
@@ -85,7 +86,9 @@ def _to_fire_out(
 
 @router.get("/fires", response_model=list[FireOut])
 def list_fires(db: Session = Depends(get_db)):
-    fires = db.scalars(select(Fire).order_by(Fire.source_updated.desc())).all()
+    # Overview maps get the simplified perimeter (see geo.simplify_for_display);
+    # the full one stays unloaded. Fire Detail serves the full geometry.
+    fires = db.scalars(select(Fire).options(defer(Fire.perimeter)).order_by(Fire.source_updated.desc())).all()
     exposure_by_fire = latest_exposure_by_fire(db, [f.id for f in fires])
     flagged = fires_in_active_warnings(list(fires), get_cached_alerts())
     stale_ids = stale_fire_ids(db, fires)
@@ -93,7 +96,9 @@ def list_fires(db: Session = Depends(get_db)):
     acquired = _fire_ids_with_acquisitions(db, [f.id for f in fires])
     return [
         _to_fire_out(
-            f, exposure_by_fire.get(f.id, []), scores.get(f.id), f.id in flagged, f.id in acquired, f.id in stale_ids
+            f,
+            f.perimeter_simplified or f.perimeter,
+            exposure_by_fire.get(f.id, []), scores.get(f.id), f.id in flagged, f.id in acquired, f.id in stale_ids
         )
         for f in fires
     ]
@@ -107,7 +112,7 @@ def get_fire(fire_id: str, db: Session = Depends(get_db)):
 
     # Priority score is relative to the whole current fire list (see
     # priority.py), so this needs every fire's data, not just this one's.
-    all_fires = db.scalars(select(Fire)).all()
+    all_fires = db.scalars(select(Fire).options(defer(Fire.perimeter))).all()
     exposure_by_fire = latest_exposure_by_fire(db, [f.id for f in all_fires])
     flagged = fires_in_active_warnings(list(all_fires), get_cached_alerts())
     stale_ids = stale_fire_ids(db, all_fires)
@@ -119,6 +124,7 @@ def get_fire(fire_id: str, db: Session = Depends(get_db)):
 
     base = _to_fire_out(
         fire,
+        fire.perimeter,
         exposure_by_fire.get(fire_id, []),
         scores.get(fire_id),
         fire_id in flagged,

@@ -178,6 +178,20 @@ behind anything marked as a real choice, not just what got built.
       headline totals; hidden from Dashboard/Map by default via a shared
       remembered "Show historical fires" toggle, except SAR-assessed fires,
       which always stay listed (greyed on the map).
+- [x] **Backend memory / Railway cost** (2026-11-29): Railway Usage showed
+      memory ~98% of cost, the backend holding ~3 GB (~$25-30/mo). Cause:
+      `GET /api/fires` served full-res perimeters (~55 MB per page load,
+      ~8s), and the background loops loaded every perimeter and all cached
+      building GeoJSON each cycle. Fix: display-only
+      `fires.perimeter_simplified` (size-relative tolerance, <=0.5% area
+      change; migration `e3b8d5a1c6f7` backfills) served by the list and
+      used for the Red Flag check; full `perimeter` deferred in bulk
+      queries and kept for Fire Detail/exposure/SAR. Next: `MALLOC_ARENA_MAX=2`
+      on Railway, then re-measure. Polling cadence ruled out as a lever
+      (CPU ~1% of cost).
+- [x] **Historical rule, second arm** (2026-11-29): also historical if NIFC
+      hasn't updated it in 60+ days (`FIRE_HISTORICAL_NO_UPDATE_DAYS`) -
+      catches fires like Aspen Acres that linger in the feed.
 - [x] **Peak priority score** (2026-11-28): `fires.peak_priority_*`
       columns (migration `c7a1e9d4f2b3`), raised after every exposure
       cycle from the same live scores the API serves

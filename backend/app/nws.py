@@ -103,10 +103,15 @@ def fires_in_active_warnings(fires: list[Fire], alerts: dict) -> set[str]:
 
     flagged = set()
     for fire in fires:
-        if not fire.perimeter:
+        # The display copy is plenty for this: simplification moves edges
+        # by at most ~50m, against NWS warning zones tens of km across - and
+        # callers defer the full perimeter, so reading it here would mean a
+        # query per fire.
+        geometry = fire.perimeter_simplified or fire.perimeter
+        if not geometry:
             continue
         try:
-            fire_geom = shape(fire.perimeter)
+            fire_geom = shape(geometry)
         except (ValueError, AttributeError):
             continue
         if any(fire_geom.intersects(zone) for zone in zone_geometries):
