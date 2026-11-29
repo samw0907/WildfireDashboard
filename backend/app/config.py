@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     # the last successful ingestion) is flagged historical in the API and
     # no longer recomputed (see staleness.py).
     fire_historical_grace_hours: int = 24
+    # ...or still in the feed but with no NIFC update (source_updated) for
+    # this long, relative to the last successful ingestion - catches fires
+    # NIFC never formally closes out (e.g. Aspen Acres, last updated Aug).
+    fire_historical_no_update_days: int = 60
     recompute_api_key: str | None = None
     census_api_key: str | None = None
     # Gates frontend-facing admin actions (mark-for-acquisition, confirm &

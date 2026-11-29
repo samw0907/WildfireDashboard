@@ -107,7 +107,7 @@ export function Dashboard() {
           {staleCount > 0 && (
             <p className="exposure-note">
               Totals above count live fires only. {staleCount} historical fire{staleCount === 1 ? '' : 's'} (no
-              longer in NIFC&apos;s current feed) are kept as reference data - SAR-assessed ones are always listed
+              longer actively reported by NIFC) are kept as reference data - SAR-assessed ones are always listed
               below, the rest via &ldquo;Show historical fires&rdquo;.
             </p>
           )}

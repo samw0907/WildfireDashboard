@@ -740,7 +740,7 @@ export function FireMap({
               {historicalToggle && historicalToggle.count > 0 && (
                 <label
                   className="map-layers-option"
-                  title="Fires no longer in NIFC's current feed, drawn in grey. SAR-assessed fires are always shown."
+                  title="Fires no longer in NIFC's current feed or not updated in 60+ days, drawn in grey. SAR-assessed fires are always shown."
                 >
                   <input
                     type="checkbox"

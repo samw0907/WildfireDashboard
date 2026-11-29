@@ -75,7 +75,8 @@ queue / job definition, ECR repo and the CDSE secret all stay in place
   first cycle after a long pause still logs some noise.
 - **Old fires come back as "historical"**: fires >100 acres are never
   pruned, so the summer fires stay in the DB. They're flagged `is_stale`
-  (no longer in NIFC's feed - see `backend/app/staleness.py`), hidden from
+  (no longer in NIFC's feed, or not updated by NIFC in 60+ days - see
+  `backend/app/staleness.py`), hidden from
   overview pages by default (SAR-assessed ones always shown), excluded from
   totals and today's priority ranking, and never recomputed.
 - **Railway usage limits are workspace-wide** - check the workspace Usage

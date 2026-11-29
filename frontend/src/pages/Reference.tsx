@@ -246,7 +246,7 @@ export function Reference() {
         <p>
           <strong>Peak priority</strong> is the highest score a fire reached while it was live,
           recorded as the score is recomputed (every ~15 minutes). It exists so a historical fire -
-          one no longer in NIFC's current feed, which therefore has no score today - can still show
+          one NIFC no longer actively reports, which therefore has no score today - can still show
           how serious it was. It carries the same caveat as the score itself: it's relative to the
           fires tracked at the time. For fires tracked before the November 2026 restart, no peak was
           ever recorded, so theirs is <em>reconstructed</em> once by scoring that group of fires
@@ -434,8 +434,10 @@ export function Reference() {
             certification - see <a href="#priority-score">above</a> for how it's computed.
           </li>
           <li>
-            <strong>Historical fires</strong> are ones NIFC's current feed no longer carries (missing
-            for 24+ hours while ingestion itself keeps succeeding). They're kept as reference data:
+            <strong>Historical fires</strong> are ones NIFC no longer actively reports: either gone from
+            its current feed (missing for 24+ hours while ingestion itself keeps succeeding), or
+            still listed but not updated by NIFC in 60+ days - some finished fires linger in the
+            feed for months. A fresh NIFC update makes a fire live again. They're kept as reference data:
             hidden from overview pages by default (toggle "Show historical fires"), except
             SAR-assessed ones, which always stay listed. They're drawn grey on the map, left out of
             the headline totals and today's priority ranking, and their exposure figures are frozen

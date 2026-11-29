@@ -28,8 +28,8 @@ export interface Fire {
   // (any status - marked, processing, complete, or failed), so the fires
   // table can flag "already worked on this one" at a glance.
   has_acquisition: boolean
-  // "Historical" in the UI: no longer in NIFC's current feed - kept as
-  // demo data, exposure frozen at its last compute (backend staleness.py).
+  // "Historical" in the UI: no longer in NIFC's current feed, or not updated
+  // by NIFC in 60+ days - kept as demo data, exposure frozen at its last compute (backend staleness.py).
   is_stale: boolean
   // Highest priority score reached while live (backend peak_priority.py).
   // Reconstructed = estimated afterwards from the fire's last known state
