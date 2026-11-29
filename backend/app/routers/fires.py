@@ -119,7 +119,12 @@ def get_fire(fire_id: str, db: Session = Depends(get_db)):
     scores = live_priority_scores(all_fires, stale_ids, exposure_by_fire, flagged)
 
     cache = db.get(BuildingCache, fire_id)
-    buffers = {str(band): mapping(geo.buffer_meters(fire.perimeter, band)) for band in MAP_BUFFER_BANDS}
+    # Map rings only (exposure counts come from stored exposure_stats), so
+    # buffer the display copy: on Aspen Acres' ~47k-vertex perimeter that's
+    # ~10x faster (was ~18s per Fire Detail view on Railway) for a ring-area
+    # difference under 0.15%.
+    ring_source = fire.perimeter_simplified or fire.perimeter
+    buffers = {str(band): mapping(geo.buffer_meters(ring_source, band)) for band in MAP_BUFFER_BANDS}
     has_acquisition = fire_id in _fire_ids_with_acquisitions(db, [fire_id])
 
     base = _to_fire_out(
